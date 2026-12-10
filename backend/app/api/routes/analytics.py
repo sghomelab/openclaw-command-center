@@ -111,7 +111,7 @@ async def agent_workload(db: AsyncSession = Depends(get_db), _user=Depends(get_c
 async def nlp_query(
     db: AsyncSession = Depends(get_db),
     _user=Depends(get_current_user),
-    query: str = Query(..., embed=True),
+    query: str = Query(...),
 ):
     """Natural language query interface — stub."""
     # This is a placeholder. In Phase 3.3, this would integrate with an LLM
