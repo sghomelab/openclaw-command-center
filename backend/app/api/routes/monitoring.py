@@ -4,7 +4,9 @@ import os
 import shutil
 import subprocess
 from datetime import datetime, timedelta
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
+
+from app.api.dependencies import get_current_user
 
 router = APIRouter(prefix="/v3", tags=["Monitoring"])
 
@@ -141,7 +143,7 @@ def _get_uptime():
 
 
 @router.get("/monitoring/system")
-async def system_metrics():
+async def system_metrics(_user=Depends(get_current_user)):
     """Get system metrics snapshot."""
     disk = _parse_df()
     memory = _parse_memory()
@@ -159,7 +161,7 @@ async def system_metrics():
 
 
 @router.get("/monitoring/openclaw")
-async def openclaw_metrics():
+async def openclaw_metrics(_user=Depends(get_current_user)):
     """Get OpenClaw metrics snapshot."""
     sessions = _get_openclaw_sessions()
     crons = _get_openclaw_crons()
@@ -173,7 +175,7 @@ async def openclaw_metrics():
 
 
 @router.get("/monitoring/summary")
-async def monitoring_summary():
+async def monitoring_summary(_user=Depends(get_current_user)):
     """Get combined system + OpenClaw metrics for dashboard."""
     system = await system_metrics()
     openclaw = await openclaw_metrics()
@@ -186,7 +188,7 @@ async def monitoring_summary():
 
 
 @router.get("/monitoring/history")
-async def monitoring_history(hours: int = 24):
+async def monitoring_history(hours: int = 24, _user=Depends(get_current_user)):
     """Get historical metrics from log files (placeholder - real history needs Prometheus).
 
     For now returns current snapshot. With Prometheus + recording rules, this would

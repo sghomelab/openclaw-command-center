@@ -1,7 +1,9 @@
 """Multi-agent config comparison — view and compare configs across all 7 agents."""
 import json
 import os
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
+
+from app.api.dependencies import get_current_user
 
 router = APIRouter(prefix="/v3", tags=["Multi-Agent Config"])
 
@@ -58,7 +60,7 @@ def _compare_configs(configs: dict) -> dict:
 
 
 @router.get("/config/multi-agent")
-async def get_multi_agent_config():
+async def get_multi_agent_config(_user=Depends(get_current_user)):
     """Get config comparison across all agents."""
     # Load main config to get agent list
     try:
@@ -105,7 +107,7 @@ async def get_multi_agent_config():
 
 
 @router.get("/config/multi-agent/diff/{setting}")
-async def compare_setting(setting: str):
+async def compare_setting(setting: str, _user=Depends(get_current_user)):
     """Compare a specific setting across all agents."""
     try:
         with open(MAIN_CONFIG) as f:
@@ -143,7 +145,7 @@ async def compare_setting(setting: str):
 
 
 @router.get("/config/multi-agent/summary")
-async def get_agent_summary():
+async def get_agent_summary(_user=Depends(get_current_user)):
     """Get a quick summary of all agent configurations."""
     try:
         with open(MAIN_CONFIG) as f:

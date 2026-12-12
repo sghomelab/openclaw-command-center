@@ -1,7 +1,9 @@
 """Session browser routes — lists all OpenClaw sessions and their histories."""
 import asyncio
 import json
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
+
+from app.api.dependencies import get_current_user
 
 router = APIRouter(prefix="/v3", tags=["Sessions"])
 
@@ -53,7 +55,7 @@ async def _run_session_history(session_key: str, limit: int = 10) -> dict:
 
 
 @router.get("/sessions")
-async def list_sessions():
+async def list_sessions(_user=Depends(get_current_user)):
     """List all active sessions."""
     data = await _run_sessions_list()
     sessions = data.get("sessions", [])
@@ -75,7 +77,7 @@ async def list_sessions():
 
 
 @router.get("/sessions/{session_key}/history")
-async def get_session_history(session_key: str, limit: int = 10):
+async def get_session_history(session_key: str, limit: int = 10, _user=Depends(get_current_user)):
     """Get recent messages for a session."""
     data = await _run_session_history(session_key, limit)
     messages = data.get("messages", [])

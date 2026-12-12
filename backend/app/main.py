@@ -10,6 +10,9 @@ FastAPI application with:
 - External integrations
 - Workflow orchestration
 """
+import logging
+import os
+import sys
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from fastapi import FastAPI, Request, status
@@ -24,6 +27,46 @@ from app.models.user import User
 from app.models.tenant import Tenant
 from app.core.security import hash_password
 from app.services.auth_service import create_admin_user
+
+logger = logging.getLogger("claw_portal")
+
+_DEFAULT_SECRET_KEY = "change-me-in-production-run-openpgp-generate-secret"
+
+
+def _guard_secret_key() -> None:
+    """Refuse to start with the shipped placeholder SECRET_KEY.
+
+    A weak, publicly-known signing key lets anyone forge admin JWTs, so we
+    fail closed in production. Set CLAW_ALLOW_DEFAULT_SECRET=1 only for
+    throwaway/dev environments.
+    """
+    if settings.SECRET_KEY != _DEFAULT_SECRET_KEY:
+        return
+
+    message = (
+        "SECURITY: CLAW_SECRET_KEY is unset and the repo-default placeholder "
+        "is in use. JWTs signed with it can be forged by anyone. "
+        "Generate one with: python -c 'import secrets; print(secrets.token_urlsafe(64))' "
+        "and set CLAW_SECRET_KEY (see backend/.env.example)."
+    )
+    if os.environ.get("CLAW_ALLOW_DEFAULT_SECRET") == "1":
+        logger.warning("%s Continuing because CLAW_ALLOW_DEFAULT_SECRET=1.", message)
+        print(f"WARNING: {message}", file=sys.stderr)
+        return
+    if settings.DEBUG:
+        logger.warning("%s Continuing because CLAW_DEBUG is enabled.", message)
+        print(f"WARNING: {message}", file=sys.stderr)
+        return
+
+    logger.critical(message)
+    print(f"FATAL: {message}", file=sys.stderr)
+    raise SystemExit(
+        "Refusing to start with the default SECRET_KEY. "
+        "Set CLAW_SECRET_KEY, or CLAW_ALLOW_DEFAULT_SECRET=1 to override (unsafe)."
+    )
+
+
+_guard_secret_key()
 
 # Import all models so SQLAlchemy knows about them
 import app.models.alert

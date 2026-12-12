@@ -5,7 +5,9 @@ import shutil
 import subprocess
 import json
 from datetime import datetime, timezone
-from fastapi import APIRouter, UploadFile, File, Form, HTTPException
+from fastapi import APIRouter, Depends, UploadFile, File, Form, HTTPException
+
+from app.api.dependencies import get_current_user
 
 router = APIRouter(prefix="/v3", tags=["LLM Wiki"])
 
@@ -59,7 +61,7 @@ def _get_page_stats():
 
 
 @router.get("/wiki/index")
-async def get_index():
+async def get_index(_user=Depends(get_current_user)):
     """Get the wiki index.md content."""
     if INDEX_FILE.exists():
         return {"content": INDEX_FILE.read_text()}
@@ -67,7 +69,7 @@ async def get_index():
 
 
 @router.get("/wiki/schema")
-async def get_schema():
+async def get_schema(_user=Depends(get_current_user)):
     """Get the wiki SCHEMA.md content."""
     if SCHEMA_FILE.exists():
         return {"content": SCHEMA_FILE.read_text()}
@@ -75,7 +77,7 @@ async def get_schema():
 
 
 @router.get("/wiki/log")
-async def get_log(limit: int = 50):
+async def get_log(limit: int = 50, _user=Depends(get_current_user)):
     """Get recent log entries."""
     if LOG_FILE.exists():
         lines = LOG_FILE.read_text().split("\n")[-limit:]
@@ -84,13 +86,13 @@ async def get_log(limit: int = 50):
 
 
 @router.get("/wiki/stats")
-async def get_stats():
+async def get_stats(_user=Depends(get_current_user)):
     """Get wiki page statistics."""
     return _get_page_stats()
 
 
 @router.get("/wiki/pages/{directory}")
-async def list_pages(directory: str):
+async def list_pages(directory: str, _user=Depends(get_current_user)):
     """List pages in a wiki directory (entities, concepts, sources, analysis)."""
     allowed = ["entities", "concepts", "sources", "analysis", "raw"]
     if directory not in allowed:
@@ -100,7 +102,7 @@ async def list_pages(directory: str):
 
 
 @router.get("/wiki/page/{directory}/{name}")
-async def read_page(directory: str, name: str):
+async def read_page(directory: str, name: str, _user=Depends(get_current_user)):
     """Read a specific wiki page."""
     allowed = ["entities", "concepts", "sources", "analysis"]
     if directory not in allowed:
@@ -117,7 +119,7 @@ async def read_page(directory: str, name: str):
 
 
 @router.post("/wiki/upload")
-async def upload_source(file: UploadFile = File(...)):
+async def upload_source(file: UploadFile = File(...), _user=Depends(get_current_user)):
     """Upload a file to the raw/ directory for later ingestion."""
     _ensure_wiki_dirs()
     filename = file.filename or "uploaded-file"
@@ -136,7 +138,7 @@ async def upload_source(file: UploadFile = File(...)):
 
 
 @router.post("/wiki/ingest")
-async def ingest_source(filename: str = Form(...)):
+async def ingest_source(filename: str = Form(...), _user=Depends(get_current_user)):
     """Ingest a raw source file into the wiki.
 
     This returns a task description that the agent should execute.
@@ -158,7 +160,7 @@ async def ingest_source(filename: str = Form(...)):
 
 
 @router.post("/wiki/query")
-async def query_wiki(question: str = Form(...)):
+async def query_wiki(question: str = Form(...), _user=Depends(get_current_user)):
     """Query the wiki. Returns relevant pages for the agent to read and synthesize."""
     # Read index to find relevant pages
     index_content = INDEX_FILE.read_text() if INDEX_FILE.exists() else ""
@@ -191,7 +193,7 @@ async def query_wiki(question: str = Form(...)):
 
 
 @router.post("/wiki/lint")
-async def lint_wiki():
+async def lint_wiki(_user=Depends(get_current_user)):
     """Run a lint check on the wiki. Returns issues found."""
     issues = []
 
@@ -243,7 +245,7 @@ async def lint_wiki():
 
 
 @router.get("/wiki/search")
-async def search_wiki(q: str):
+async def search_wiki(q: str, _user=Depends(get_current_user)):
     """Search across all wiki pages for matching content."""
     results = []
     query = q.lower()

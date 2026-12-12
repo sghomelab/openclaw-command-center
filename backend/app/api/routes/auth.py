@@ -26,6 +26,14 @@ async def login(request: Request, req: LoginRequest, db: AsyncSession = Depends(
         raise HTTPException(status_code=401, detail="Invalid credentials")
     if not user.is_active:
         raise HTTPException(status_code=403, detail="Account disabled")
+    # MFA is not implemented yet — never silently ignore a security-relevant field.
+    if req.mfa_code is not None and not user.mfa_enabled:
+        raise HTTPException(
+            status_code=400,
+            detail="MFA code provided but MFA is not enabled for this account",
+        )
+    if user.mfa_enabled:
+        raise HTTPException(status_code=501, detail="MFA not implemented")
     user.last_login = datetime.now(timezone.utc)
     await db.commit()
 

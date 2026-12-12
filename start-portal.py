@@ -50,7 +50,7 @@ def start_backend():
     print("   Waiting for API to start...")
     for i in range(30):
         try:
-            resp = urllib.request.urlopen(f"{BACKEND_URL}/docs", timeout=2)
+            resp = urllib.request.urlopen(f"{BACKEND_URL}/v3/health", timeout=2)
             if resp.status == 200:
                 print("✅ Backend API ready")
                 backend_ready.set()

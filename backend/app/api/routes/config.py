@@ -17,8 +17,27 @@ from app.services.config_validator import (
     validate_diff,
 )
 from app.services.config_audit import record_config_change
+from app.api.dependencies import get_current_user
 
 router = APIRouter(prefix="/v3", tags=["Config"])
+
+
+def _jsonable_rule(value):
+    """Recursively convert validation-rule values into JSON-safe primitives.
+
+    VALIDATION_RULES stores raw Python type objects (e.g. ``str``,
+    ``(int, float)``) which ``jsonable_encoder`` cannot serialise.
+    """
+    if isinstance(value, type):
+        return value.__name__
+    if isinstance(value, dict):
+        return {k: _jsonable_rule(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple, set, frozenset)):
+        return [_jsonable_rule(v) for v in value]
+    if isinstance(value, (str, int, float, bool)) or value is None:
+        return value
+    return str(value)
+
 
 CONFIG_PATH = os.path.expanduser("~/.openclaw/openclaw.json")
 CONFIG_BACKUP_DIR = os.path.expanduser("~/.openclaw/config-backups")
@@ -63,7 +82,7 @@ async def _run_gateway_config(action: str, *args) -> dict:
 
 
 @router.get("/config")
-async def get_config():
+async def get_config(_user=Depends(get_current_user)):
     """Get current gateway config as JSON."""
     # Read openclaw.json directly since gateway CLI has limited subcommands
     import json as j
@@ -78,7 +97,7 @@ async def get_config():
 
 
 @router.get("/config/schema")
-async def get_config_schema():
+async def get_config_schema(_user=Depends(get_current_user)):
     """Get config schema for validation hints."""
     result = await _run_gateway_config("schema", "lookup")
     if "error" in result:
@@ -100,7 +119,8 @@ async def get_config_schema():
 async def create_manual_snapshot(
     user: str = "system",
     reason: str = None,
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
+    _user=Depends(get_current_user),
 ):
     """Manually create a config snapshot before making changes."""
     try:
@@ -130,7 +150,8 @@ async def patch_config(
     user: str = "system",
     reason: str = None,
     backup_before_save: bool = True,
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
+    _user=Depends(get_current_user),
 ):
     """Patch a specific config path with optional backup."""
     # Load current config
@@ -205,7 +226,8 @@ async def patch_full_config(
     user: str = "system",
     reason: str = None,
     backup_before_save: bool = True,
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
+    _user=Depends(get_current_user),
 ):
     """Replace entire config with backup before save."""
     # Load current config
@@ -267,7 +289,7 @@ async def patch_full_config(
 
 
 @router.post("/config/validate")
-async def validate_config_path_endpoint(value: dict):
+async def validate_config_path_endpoint(value: dict, _user=Depends(get_current_user)):
     """Validate a single config path change against schema rules.
     
     Body: {"path": "gateway.auth.mode", "value": "token"}
@@ -286,7 +308,7 @@ async def validate_config_path_endpoint(value: dict):
 
 
 @router.post("/config/validate/diff")
-async def validate_diff_endpoint(proposed: dict):
+async def validate_diff_endpoint(proposed: dict, _user=Depends(get_current_user)):
     """Validate proposed config changes by diffing against current.
     
     Body: {"config": {...proposed changes...}}
@@ -310,7 +332,7 @@ async def validate_diff_endpoint(proposed: dict):
 
 
 @router.post("/config/validate/full")
-async def validate_full_config_endpoint(config: dict):
+async def validate_full_config_endpoint(config: dict, _user=Depends(get_current_user)):
     """Validate an entire config dict against schema rules.
     
     Body: {"config": {...full config...}}
@@ -330,10 +352,10 @@ from app.services.config_validator import VALIDATION_RULES
 
 
 @router.get("/config/validation-rules")
-async def get_validation_rules():
+async def get_validation_rules(_user=Depends(get_current_user)):
     """Get all validation rules for frontend display."""
     return {
-        "rules": {path: {k: v for k, v in rule.items()} for path, rule in VALIDATION_RULES.items()},
+        "rules": {path: _jsonable_rule(rule) for path, rule in VALIDATION_RULES.items()},
         "known_keys": list(KNOWN_KEYS.keys()),
     }
 

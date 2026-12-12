@@ -2,7 +2,9 @@
 import asyncio
 import json
 import os
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
+
+from app.api.dependencies import get_current_user
 
 router = APIRouter(prefix="/v3", tags=["Disk"])
 
@@ -90,7 +92,7 @@ async def _count_files(path: str) -> int:
 
 
 @router.get("/disk")
-async def get_disk_usage():
+async def get_disk_usage(_user=Depends(get_current_user)):
     """Get overall disk usage and top consumers."""
     df = await _get_df()
     top_dirs = await _get_top_dirs()
@@ -117,7 +119,7 @@ async def get_disk_usage():
 
 
 @router.post("/disk/cleanup")
-async def cleanup_disk(target: str = "all"):
+async def cleanup_disk(target: str = "all", _user=Depends(get_current_user)):
     """Clean up disk space. Target: logs, cache, all."""
     cleaned = []
 

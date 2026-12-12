@@ -4,7 +4,9 @@ import re
 import subprocess
 import json
 from datetime import datetime
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
+
+from app.api.dependencies import get_current_user
 
 router = APIRouter(prefix="/v3", tags=["Memory"])
 
@@ -134,7 +136,7 @@ def _read_file(filepath: str) -> dict:
 
 
 @router.get("/memory/search")
-async def search_memory(q: str = Query(..., min_length=1)):
+async def search_memory(q: str = Query(..., min_length=1), _user=Depends(get_current_user)):
     """Search memory files — QMD first, regex fallback."""
     results = _qmd_search(q)
     if not results:
@@ -143,14 +145,14 @@ async def search_memory(q: str = Query(..., min_length=1)):
 
 
 @router.get("/memory/files")
-async def list_memory_files():
+async def list_memory_files(_user=Depends(get_current_user)):
     """List all memory files."""
     files = _list_files()
     return {"files": files, "total": len(files)}
 
 
 @router.get("/memory/{file_path:path}")
-async def read_memory_file(file_path: str):
+async def read_memory_file(file_path: str, _user=Depends(get_current_user)):
     """Read a specific memory file."""
     # Resolve path relative to memory dir
     if not file_path.startswith("/"):
@@ -159,7 +161,7 @@ async def read_memory_file(file_path: str):
 
 
 @router.get("/memory/sessions/search")
-async def search_sessions(q: str = Query(..., min_length=1), limit: int = Query(20, ge=1, le=100)):
+async def search_sessions(q: str = Query(..., min_length=1), limit: int = Query(20, ge=1, le=100), _user=Depends(get_current_user)):
     """Search session transcripts via QMD index."""
     results = []
     try:
