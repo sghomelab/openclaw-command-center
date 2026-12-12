@@ -2,7 +2,9 @@
 import os
 import pathlib
 import re
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
+
+from app.api.dependencies import get_current_user
 
 router = APIRouter(prefix="/v3", tags=["Backups"])
 
@@ -26,7 +28,7 @@ def _parse_backup_file(path):
 
 
 @router.get("/backups/status")
-async def backup_status():
+async def backup_status(_user=Depends(get_current_user)):
     """Get backup status: log entries, file list, retention info."""
     # Parse log
     log_entries = []

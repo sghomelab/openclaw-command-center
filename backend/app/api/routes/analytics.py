@@ -13,7 +13,7 @@ router = APIRouter(prefix="/v3/analytics", tags=["Analytics"])
 
 
 @router.get("/overview")
-async def overview(db: AsyncSession = Depends(get_db)):
+async def overview(db: AsyncSession = Depends(get_db), _user=Depends(get_current_user)):
     """High-level dashboard stats."""
     projects = (await db.execute(select(func.count(Project.id)))).scalar() or 0
     tasks = (await db.execute(select(func.count(Task.id)))).scalar() or 0
@@ -43,7 +43,7 @@ async def trends(
     db: AsyncSession = Depends(get_db),
     _user=Depends(get_current_user),
     days: int = Query(7, ge=1, le=90),
-    metric: str = Query("tasks", regex="^(tasks|projects|alerts|activity)$"),
+    metric: str = Query("tasks", pattern="^(tasks|projects|alerts|activity)$"),
 ):
     """Time-series data for charts — last N days."""
     since = datetime.now(timezone.utc) - timedelta(days=days)
@@ -111,7 +111,7 @@ async def agent_workload(db: AsyncSession = Depends(get_db), _user=Depends(get_c
 async def nlp_query(
     db: AsyncSession = Depends(get_db),
     _user=Depends(get_current_user),
-    query: str = Query(..., embed=True),
+    query: str = Query(...),
 ):
     """Natural language query interface — stub."""
     # This is a placeholder. In Phase 3.3, this would integrate with an LLM

@@ -2,7 +2,9 @@
 import os
 import sqlite3
 from datetime import datetime, timedelta
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
+
+from app.api.dependencies import get_current_user
 
 router = APIRouter(prefix="/v3", tags=["Costs"])
 
@@ -129,6 +131,6 @@ def _query_cost_data(days: int = 7) -> dict:
 
 
 @router.get("/costs")
-async def get_costs(days: int = 7):
+async def get_costs(days: int = 7, _user=Depends(get_current_user)):
     """Get cost breakdown and trends."""
     return _query_cost_data(days=days)

@@ -2,7 +2,9 @@
 import json
 import os
 import httpx
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
+
+from app.api.dependencies import get_current_user
 from datetime import datetime, timezone
 
 router = APIRouter(prefix="/v3", tags=["Agents"])
@@ -82,7 +84,7 @@ def _map_session_to_status(session_data: dict | None):
 
 
 @router.get("/agents")
-async def list_agents():
+async def list_agents(_user=Depends(get_current_user)):
     """List all configured agents with status and resource info."""
     agents = []
 
@@ -132,7 +134,7 @@ async def list_agents():
 
 
 @router.get("/agents/{agent_id}/sessions")
-async def agent_sessions(agent_id: str):
+async def agent_sessions(agent_id: str, _user=Depends(get_current_user)):
     """Get recent sessions for a specific agent."""
     sessions_data = await _get_sessions()
     if not sessions_data or not isinstance(sessions_data, dict):

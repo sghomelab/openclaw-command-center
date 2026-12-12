@@ -1,7 +1,9 @@
 """Skill manager routes — list installed skills, parse SKILL.md files."""
 import os
 import re
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
+
+from app.api.dependencies import get_current_user
 
 router = APIRouter(prefix="/v3", tags=["Skills"])
 
@@ -65,14 +67,14 @@ def _list_skills() -> list:
 
 
 @router.get("/skills")
-async def list_skills():
+async def list_skills(_user=Depends(get_current_user)):
     """List all installed skills."""
     skills = _list_skills()
     return {"skills": skills, "total": len(skills)}
 
 
 @router.get("/skills/{skill_name}")
-async def get_skill(skill_name: str):
+async def get_skill(skill_name: str, _user=Depends(get_current_user)):
     """Get details for a specific skill."""
     for base_dir in [SKILLS_DIR, WORKSPACE_SKILLS]:
         skill_dir = os.path.join(base_dir, skill_name)

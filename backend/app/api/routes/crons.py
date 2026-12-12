@@ -6,7 +6,9 @@ so we use `openclaw cron list --json` to retrieve the data.
 import asyncio
 import json
 import httpx
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
+
+from app.api.dependencies import get_current_user
 
 router = APIRouter(prefix="/v3", tags=["Crons"])
 
@@ -32,7 +34,7 @@ async def _list_crons_cli(include_disabled: bool = False) -> list:
 
 
 @router.get("/crons")
-async def list_crons(include_disabled: bool = False):
+async def list_crons(include_disabled: bool = False, _user=Depends(get_current_user)):
     """List all cron jobs with status, schedule, and run history."""
     jobs = await _list_crons_cli(include_disabled=include_disabled)
 
@@ -60,7 +62,7 @@ async def list_crons(include_disabled: bool = False):
 
 
 @router.post("/crons/{job_id}/run")
-async def run_cron(job_id: str):
+async def run_cron(job_id: str, _user=Depends(get_current_user)):
     """Trigger a cron job immediately."""
     data = await _call_cron_api(method="POST", path=f"/api/v1/cron/run/{job_id}")
     if data is None:
@@ -69,7 +71,7 @@ async def run_cron(job_id: str):
 
 
 @router.post("/crons")
-async def create_cron(job: dict):
+async def create_cron(job: dict, _user=Depends(get_current_user)):
     """Create a new cron job via Gateway."""
     data = await _call_cron_api(method="POST", path="/api/v1/cron/jobs", json_body=job)
     if data is None:
@@ -78,7 +80,7 @@ async def create_cron(job: dict):
 
 
 @router.post("/crons/{job_id}")
-async def toggle_cron(job_id: str, body: dict):
+async def toggle_cron(job_id: str, body: dict, _user=Depends(get_current_user)):
     """Toggle cron job enabled/disabled via Gateway."""
     patch = body
     async with httpx.AsyncClient(timeout=10.0) as client:
@@ -92,7 +94,7 @@ async def toggle_cron(job_id: str, body: dict):
 
 
 @router.delete("/crons/{job_id}")
-async def delete_cron(job_id: str):
+async def delete_cron(job_id: str, _user=Depends(get_current_user)):
     """Delete a cron job via Gateway."""
     async with httpx.AsyncClient(timeout=10.0) as client:
         try:
@@ -105,7 +107,7 @@ async def delete_cron(job_id: str):
 
 
 @router.get("/crons/{job_id}/runs")
-async def cron_runs(job_id: str):
+async def cron_runs(job_id: str, _user=Depends(get_current_user)):
     """Get run history for a cron job."""
     data = await _call_cron_api(path=f"/api/v1/cron/runs/{job_id}")
     if data is None:

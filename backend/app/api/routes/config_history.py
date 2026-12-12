@@ -9,6 +9,7 @@ from app.database import get_db
 from app.models.config_history import ConfigSnapshot
 from app.models.audit import AuditLog
 from app.services.config_audit import get_recent_changes
+from app.api.dependencies import get_current_user
 
 router = APIRouter(prefix="/v3", tags=["Config History"])
 
@@ -87,7 +88,8 @@ async def list_snapshots(
     db: AsyncSession = Depends(get_db),
     limit: int = 50,
     user: str = None,
-    days: int = None
+    days: int = None,
+    _user=Depends(get_current_user),
 ):
     """List config snapshots, optionally filtered by user or date range."""
     query = select(ConfigSnapshot).order_by(desc(ConfigSnapshot.timestamp))
@@ -106,7 +108,7 @@ async def list_snapshots(
 
 
 @router.get("/config/history/stats")
-async def get_history_stats(db: AsyncSession = Depends(get_db)):
+async def get_history_stats(db: AsyncSession = Depends(get_db), _user=Depends(get_current_user)):
     """Get config history statistics."""
     # Total snapshots
     result = await db.execute(select(ConfigSnapshot))
@@ -141,7 +143,7 @@ async def get_history_stats(db: AsyncSession = Depends(get_db)):
 
 
 @router.get("/config/history/{snapshot_id}")
-async def get_snapshot(snapshot_id: int, db: AsyncSession = Depends(get_db)):
+async def get_snapshot(snapshot_id: int, db: AsyncSession = Depends(get_db), _user=Depends(get_current_user)):
     """Get a specific config snapshot."""
     result = await db.execute(select(ConfigSnapshot).where(ConfigSnapshot.id == snapshot_id))
     snapshot = result.scalar_one_or_none()
@@ -153,7 +155,7 @@ async def get_snapshot(snapshot_id: int, db: AsyncSession = Depends(get_db)):
 
 
 @router.get("/config/history/{id1}/diff/{id2}")
-async def diff_snapshots(id1: int, id2: int, db: AsyncSession = Depends(get_db)):
+async def diff_snapshots(id1: int, id2: int, db: AsyncSession = Depends(get_db), _user=Depends(get_current_user)):
     """Compute diff between two snapshots."""
     result1 = await db.execute(select(ConfigSnapshot).where(ConfigSnapshot.id == id1))
     snapshot1 = result1.scalar_one_or_none()
@@ -185,7 +187,8 @@ async def restore_snapshot(
     snapshot_id: int,
     user: str = "system",
     reason: str = None,
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
+    _user=Depends(get_current_user),
 ):
     """Restore config from a specific snapshot."""
     result = await db.execute(select(ConfigSnapshot).where(ConfigSnapshot.id == snapshot_id))
@@ -234,7 +237,8 @@ async def restore_snapshot(
 async def create_snapshot(
     user: str = "system",
     reason: str = None,
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
+    _user=Depends(get_current_user),
 ):
     """Manually create a config snapshot."""
     config = _load_current_config()
@@ -253,7 +257,7 @@ async def create_snapshot(
 
 
 @router.delete("/config/history/{snapshot_id}")
-async def delete_snapshot(snapshot_id: int, db: AsyncSession = Depends(get_db)):
+async def delete_snapshot(snapshot_id: int, db: AsyncSession = Depends(get_db), _user=Depends(get_current_user)):
     """Delete a specific snapshot (not the most recent one for safety)."""
     result = await db.execute(select(ConfigSnapshot).where(ConfigSnapshot.id == snapshot_id))
     snapshot = result.scalar_one_or_none()
@@ -288,6 +292,7 @@ async def get_config_audit(
     user: str = None,
     days: int = None,
     action: str = None,
+    _user=Depends(get_current_user),
 ):
     """Get config audit log with filtering."""
     changes = get_recent_changes(limit=limit * 2)  # Fetch extra for filtering
@@ -318,7 +323,7 @@ async def get_config_audit(
 
 
 @router.get("/config/audit/stats")
-async def get_config_audit_stats():
+async def get_config_audit_stats(_user=Depends(get_current_user)):
     """Get config audit statistics."""
     changes = get_recent_changes(limit=200)
     
